@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	semver "github.com/Masterminds/semver/v3"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/util/version"
 	"sigs.k8s.io/yaml"
 
 	rayv1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1"
@@ -69,12 +69,11 @@ func getMetadataJSONForSubmitCommand(rayJobInstance *rayv1.RayJob, metadata map[
 	if rayJobInstance.Spec.RayClusterSpec != nil {
 		rv := rayJobInstance.Spec.RayClusterSpec.RayVersion
 		if len(rv) > 0 {
-			constraint, _ := semver.NewConstraint(">= 2.6.0")
-			v, err := semver.NewVersion(rv)
+			v, err := version.ParseGeneric(rv)
 			if err != nil {
 				return "", fmt.Errorf("failed to parse Ray version: %v: %w", rv, err)
 			}
-			if !constraint.Check(v) {
+			if v.LessThan(version.MustParseGeneric("2.6.0")) {
 				return "", fmt.Errorf("the Ray version must be at least 2.6.0 to use the metadata field")
 			}
 		}
