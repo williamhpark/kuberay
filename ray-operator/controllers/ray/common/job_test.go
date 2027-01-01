@@ -467,6 +467,33 @@ func TestBuildJobSubmitCommandWithOldRayVersion(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestBuildJobSubmitCommandWithPreReleaseRayVersion(t *testing.T) {
+	tests := []struct {
+		name       string
+		rayVersion string
+		expectErr  bool
+	}{
+		{name: "release candidate", rayVersion: "2.60.0rc1"},
+		{name: "development build", rayVersion: "3.0.0.dev0"},
+		{name: "development build with a hyphen", rayVersion: "3.0.0-dev"},
+		{name: "release candidate below 2.6.0", rayVersion: "2.5.0rc0", expectErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			testRayJob := rayJobTemplate()
+			testRayJob.Spec.RayClusterSpec.RayVersion = tt.rayVersion
+			command, err := BuildJobSubmitCommand(testRayJob, rayv1.K8sJobMode)
+			if tt.expectErr {
+				require.ErrorContains(t, err, "must be at least 2.6.0")
+				return
+			}
+			require.NoError(t, err)
+			assert.Contains(t, command, "--metadata-json")
+		})
+	}
+}
+
 // TestBuildJobSubmitCommandWithUnsetRayVersion verifies that
 // metadata is still included when RayClusterSpec is present but RayVersion is empty. We assume
 // the cluster is >= 2.6.0 unless the user explicitly sets a lower version.
